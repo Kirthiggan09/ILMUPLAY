@@ -34,9 +34,64 @@ function seeded(seed: number) {
 // The Wau kite — purple and orange, the hero of the world.
 // ---------------------------------------------------------------------------
 
+// Shared pilot input: the kite's target position driven by cursor and arrow
+// keys. Exported so the parallax rig and the kite read the same input.
+const pilot = {
+  target: new THREE.Vector3(0, 0.7, 0),
+  // Normalized pointer position (-1..1); null until the mouse moves.
+  pointer: null as { x: number; y: number } | null,
+  keys: new Set<string>(),
+  enabled: false,
+};
+
+/** Cursor + arrow-key flight controls for the wau. Mounted once per scene. */
+export function useWauPilot(reducedMotion: boolean) {
+  useEffect(() => {
+    if (reducedMotion) return;
+    pilot.enabled = true;
+
+    const onMove = (e: PointerEvent) => {
+      pilot.pointer = {
+        x: (e.clientX / window.innerWidth) * 2 - 1,
+        y: -((e.clientY / window.innerHeight) * 2 - 1),
+      };
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+      ) {
+        pilot.keys.add(e.key);
+        e.preventDefault();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      pilot.keys.delete(e.key);
+    };
+    const onLeave = () => {
+      pilot.pointer = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    return () => {
+      pilot.enabled = false;
+      pilot.pointer = null;
+      pilot.keys.clear();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+    };
+  }, [reducedMotion]);
+}
+
 function WauKite3D({ reducedMotion }: { reducedMotion: boolean }) {
   const group = useRef<Group>(null);
   const tail = useRef<Group[]>([]);
+  // Velocity for smooth gliding.
+  const vel = useRef(new THREE.Vector3(0, 0, 0));
 
   const sailGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -56,17 +111,65 @@ function WauKite3D({ reducedMotion }: { reducedMotion: boolean }) {
     return new THREE.ShapeGeometry(shape, 8);
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
-    if (group.current && !reducedMotion) {
-      group.current.position.y = 0.7 + Math.sin(t * 0.75) * 0.22;
-      group.current.rotation.z = Math.sin(t * 0.6) * 0.07;
-      group.current.rotation.y = 0.15 + Math.sin(t * 0.4) * 0.12;
+    const dt = Math.min(delta, 0.05);
+    if (!group.current || reducedMotion) {
+      // Reduced motion: keep the kite parked with a gentle bob.
+      if (group.current) group.current.position.y = 0.7 + Math.sin(t * 0.75) * 0.1;
+      tail.current.forEach((seg, i) => {
+        if (seg) seg.rotation.x = Math.sin(t * 1.8 - i * 0.55) * 0.15;
+      });
+      return;
     }
-    tail.current.forEach((seg, i) => {
-      if (seg && !reducedMotion) {
-        seg.rotation.x = Math.sin(t * 1.8 - i * 0.55) * 0.3;
+
+    // ----- Target from cursor / keys -----
+    if (pilot.enabled) {
+      if (pilot.keys.size > 0) {
+        // Arrow keys nudge the target directly.
+        const speed = 4.5 * dt;
+        if (pilot.keys.has("ArrowLeft"))
+          pilot.target.x -= speed;
+        if (pilot.keys.has("ArrowRight"))
+          pilot.target.x += speed;
+        if (pilot.keys.has("ArrowUp"))
+          pilot.target.y += speed;
+        if (pilot.keys.has("ArrowDown"))
+          pilot.target.y -= speed;
+        pilot.pointer = null; // keys take over until the mouse moves again
+      } else if (pilot.pointer) {
+        // Cursor maps to a flight area around the centre of the world.
+        pilot.target.x = pilot.pointer.x * 3.4;
+        pilot.target.y = 0.7 + pilot.pointer.y * 1.8;
       }
+      pilot.target.x = THREE.MathUtils.clamp(pilot.target.x, -4.4, 4.4);
+      pilot.target.y = THREE.MathUtils.clamp(pilot.target.y, -0.9, 3.4);
+    }
+
+    // ----- Glide toward the target -----
+    const desired = new THREE.Vector3().subVectors(pilot.target, group.current.position);
+    const distance = desired.length();
+    desired.normalize().multiplyScalar(Math.min(distance * 2.6, 6));
+    vel.current.lerp(desired, 1 - Math.exp(-4 * dt));
+    group.current.position.addScaledVector(vel.current, dt);
+
+    // ----- Bank into the movement + idle life -----
+    const vx = vel.current.x;
+    group.current.rotation.z = THREE.MathUtils.lerp(
+      group.current.rotation.z,
+      -vx * 0.09 + Math.sin(t * 0.6) * 0.05,
+      1 - Math.exp(-3 * dt)
+    );
+    group.current.rotation.y = THREE.MathUtils.lerp(
+      group.current.rotation.y,
+      0.15 + vx * 0.05 + Math.sin(t * 0.4) * 0.08,
+      1 - Math.exp(-3 * dt)
+    );
+    // Small bob layered on top of flight.
+    group.current.position.y += Math.sin(t * 0.9) * 0.006;
+
+    tail.current.forEach((seg, i) => {
+      if (seg) seg.rotation.x = Math.sin(t * 1.8 - i * 0.55) * 0.3;
     });
   });
 
@@ -395,10 +498,10 @@ function ParallaxRig({
   useFrame(() => {
     if (!group.current || reducedMotion) return;
     group.current.rotation.y = THREE.MathUtils.lerp(
-      group.current.rotation.y, target.current.x * 0.14, 0.05
+      group.current.rotation.y, target.current.x * 0.05, 0.05
     );
     group.current.rotation.x = THREE.MathUtils.lerp(
-      group.current.rotation.x, -target.current.y * 0.07, 0.05
+      group.current.rotation.x, -target.current.y * 0.03, 0.05
     );
   });
   return <group ref={group}>{children}</group>;
@@ -417,6 +520,9 @@ export default function GameWorldScene({
   useEffect(() => {
     setDpr(window.matchMedia("(max-width: 768px)").matches ? 1 : 1.5);
   }, []);
+
+  // Cursor + arrow-key flight controls for the wau.
+  useWauPilot(reducedMotion);
 
   return (
     <Canvas

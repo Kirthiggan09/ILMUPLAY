@@ -95,12 +95,114 @@ export default function GamePlayerPage() {
     setScore(0);
     setCoins(0);
     setBugSpotted(false);
+    pilot.current.x = 20;
+    pilot.current.y = 30;
+    pilot.current.targetX = 20;
+    pilot.current.targetY = 30;
+    pilot.current.pointer = null;
+    pilot.current.keys.clear();
   }, []);
 
   // --- Simulated gameplay input (mock engine only) --------------------------
   const handleCollectCoin = useCallback(() => {
     mockGameEngine.collectCoin();
   }, []);
+
+  // --- Playable flight: arrow keys + cursor move the kite; touching a coin
+  //     collects it through the mock engine. -------------------------------
+  const kiteRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pilot = useRef({
+    x: 20, // percent of stage
+    y: 30,
+    targetX: 20,
+    targetY: 30,
+    pointer: null as { x: number; y: number } | null,
+    keys: new Set<string>(),
+  });
+
+  useEffect(() => {
+    if (phase !== "running") return;
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = stage.getBoundingClientRect();
+      pilot.current.pointer = {
+        x: ((e.clientX - rect.left) / rect.width) * 100,
+        y: ((e.clientY - rect.top) / rect.height) * 100,
+      };
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        pilot.current.keys.add(e.key);
+        pilot.current.pointer = null;
+        e.preventDefault();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => pilot.current.keys.delete(e.key);
+
+    stage.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      stage.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [phase]);
+
+  // Animation loop: ease toward the target and detect coin collisions.
+  useEffect(() => {
+    if (phase !== "running") return;
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const p = pilot.current;
+
+      if (p.keys.size > 0) {
+        const speed = 55 * dt; // percent per second
+        if (p.keys.has("ArrowLeft")) p.targetX -= speed;
+        if (p.keys.has("ArrowRight")) p.targetX += speed;
+        if (p.keys.has("ArrowUp")) p.targetY -= speed;
+        if (p.keys.has("ArrowDown")) p.targetY += speed;
+      } else if (p.pointer) {
+        p.targetX = p.pointer.x;
+        p.targetY = p.pointer.y;
+      }
+      p.targetX = Math.max(2, Math.min(95, p.targetX));
+      p.targetY = Math.max(5, Math.min(88, p.targetY));
+
+      // Ease the kite toward the target.
+      p.x += (p.targetX - p.x) * Math.min(1, dt * 6);
+      p.y += (p.targetY - p.y) * Math.min(1, dt * 6);
+      if (kiteRef.current) {
+        kiteRef.current.style.left = `${p.x}%`;
+        kiteRef.current.style.top = `${p.y}%`;
+        const lean = Math.max(-12, Math.min(12, (p.targetX - p.x) * 0.6));
+        kiteRef.current.style.transform = `rotate(${lean}deg)`;
+      }
+
+      // Collision with the coin (stage-relative distance in percent).
+      const coinX = 78; // right-[22%] -> center ~78%
+      const coinY = 38 + 5; // top-[38%] + half coin
+      const dx = p.x - coinX;
+      const dy = p.y - coinY;
+      if (Math.sqrt(dx * dx + dy * dy) < 7) {
+        handleCollectCoin();
+        // Nudge the kite off the coin so the same coin isn't re-collected.
+        p.targetX = 20;
+        p.targetY = 30;
+        p.pointer = null;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, handleCollectCoin]);
 
   useEffect(() => {
     // Detect the bug moment: coin collected but score stayed the same.
@@ -149,7 +251,11 @@ export default function GamePlayerPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         {/* Game stage */}
         <div className="card overflow-hidden">
-          <div className="relative aspect-[16/10] w-full select-none bg-gradient-to-b from-[#E9EEFF] to-[#F7F8FC]">
+          <div
+            ref={stageRef}
+            className="relative aspect-[16/10] w-full cursor-none select-none bg-gradient-to-b from-[#E9EEFF] to-[#F7F8FC]"
+            data-testid="game-stage"
+          >
             {/* Sky decor */}
             <div className="pointer-events-none absolute inset-0" aria-hidden="true">
               <div className="absolute right-8 top-8 h-14 w-14 rounded-full bg-orange/80 blur-[1px]" />
@@ -160,7 +266,7 @@ export default function GamePlayerPage() {
             </div>
 
             {/* HUD */}
-            <div className="absolute left-4 top-4 flex items-center gap-3">
+            <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-3">
               <div className="rounded-2xl bg-navy/85 px-4 py-2 text-white">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-white/60">
                   Score
@@ -179,30 +285,27 @@ export default function GamePlayerPage() {
               </div>
             </div>
 
-            {/* Wau character (position responds to phase) */}
+            {/* Wau character — flies with arrow keys / cursor while running */}
             <div
-              className={`absolute left-[20%] top-[30%] transition-transform duration-700 ${
-                phase === "running" ? "animate-float" : ""
-              }`}
+              ref={kiteRef}
+              className="pointer-events-none absolute transition-none"
+              style={{ left: "20%", top: "30%" }}
               role="img"
-              aria-label="The wau kite, waiting for the game to start"
+              aria-label="The wau kite — fly it with the arrow keys or your cursor"
+              data-testid="game-kite"
             >
               <WauKite />
             </div>
 
             {/* Coins to collect (mock scene) */}
             {phase === "running" && (
-              <button
-                onClick={handleCollectCoin}
-                className="group absolute right-[22%] top-[38%] cursor-pointer"
-                aria-label="Fly into the coin to collect it"
+              <div
+                className="pointer-events-none absolute right-[22%] top-[38%]"
+                aria-hidden="true"
                 data-testid="coin-1"
               >
-                <span className="block h-10 w-10 rounded-full bg-orange shadow-[0_0_0_6px_rgba(255,184,107,0.35)] transition-transform group-hover:scale-110 group-active:scale-95" />
-                <span className="mt-1 block text-center text-[10px] font-bold text-navy/50">
-                  collect
-                </span>
-              </button>
+                <span className="block h-10 w-10 animate-float rounded-full bg-orange shadow-[0_0_0_6px_rgba(255,184,107,0.35)]" />
+              </div>
             )}
 
             {/* Overlays */}
@@ -214,6 +317,9 @@ export default function GamePlayerPage() {
                 </p>
                 <p className="max-w-sm text-center text-sm text-white/80">
                   {mission.objective}
+                </p>
+                <p className="rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold text-white/90">
+                  Fly with your arrow keys or mouse
                 </p>
               </div>
             )}

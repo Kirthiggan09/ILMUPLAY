@@ -45,7 +45,20 @@ await page.evaluate(() => {
   btn?.click();
 });
 await page.waitForSelector('[data-testid="coin-1"]', { timeout: 5000 });
-await page.click('[data-testid="coin-1"]');
+// Fly the kite to the coin with the cursor (the coin is scene geometry now)
+{
+  const stage = await page.locator('[data-testid="game-stage"]').boundingBox();
+  const coinX = stage!.x + stage!.width * 0.78;
+  const coinY = stage!.y + stage!.height * 0.43;
+  for (let i = 0; i <= 12; i++) {
+    const ix = stage!.x + stage!.width * 0.2 + (coinX - stage!.x - stage!.width * 0.2) * (i / 12);
+    const iy = stage!.y + stage!.height * 0.3 + (coinY - stage!.y - stage!.height * 0.3) * (i / 12);
+    await page.mouse.move(ix, iy);
+    await page.waitForTimeout(100);
+  }
+  await page.mouse.move(coinX, coinY);
+  await page.waitForTimeout(1200);
+}
 await page.waitForSelector('[data-testid="bug-callout"]', { timeout: 5000 });
 assert("bug callout appears when score stays 0", true);
 const score = await page.textContent('[data-testid="game-score"]');

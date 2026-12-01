@@ -214,10 +214,14 @@ function BrokenGame({
   void isMobile;
   const [phase, setPhase] = useState<DemoPhase>("ready");
   const [score, setScore] = useState(0);
+  // Brief "collecting" flash while the kite touches the coin.
+  const [collecting, setCollecting] = useState(false);
 
-  const handleCoinClick = useCallback(() => {
+  // Fired by the scene when the kite reaches the coin.
+  const handleCollected = useCallback(() => {
     if (phase === "ready" || phase === "fixed") {
-      setPhase("collecting");
+      setCollecting(true);
+      window.setTimeout(() => setCollecting(false), 900);
       window.setTimeout(() => {
         if (phase === "fixed") {
           setScore(1);
@@ -225,13 +229,12 @@ function BrokenGame({
         } else {
           setPhase("bug-shown");
         }
-      }, 950);
+      }, 500);
     }
   }, [phase]);
 
   const handleFix = useCallback(() => {
     setPhase("fixed");
-    // Return the coin for another flight.
   }, []);
 
   const handleReset = useCallback(() => {
@@ -283,10 +286,15 @@ function BrokenGame({
             className="relative overflow-hidden rounded-[2rem] border-2 border-white/10 bg-[#232350]/80 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur"
             data-testid="broken-game-stage"
           >
-            {/* Stage: 3D demo scene or CSS fallback */}
+            {/* Stage: fly the wau with your cursor into the coin */}
             <div className="relative h-72 sm:h-80">
               <Suspense fallback={<div className="h-full" />}>
-                <BrokenGameScene phase={phase} onCoinClick={handleCoinClick} />
+                <BrokenGameScene
+                  collected={phase === "bug-shown"}
+                  collecting={collecting}
+                  pilotEnabled={phase === "ready" || phase === "fixed"}
+                  onCollected={handleCollected}
+                />
               </Suspense>
 
               {/* Score HUD */}
@@ -305,10 +313,10 @@ function BrokenGame({
               {/* Instruction / status chip */}
               <div className="absolute right-4 top-4 max-w-[55%] rounded-2xl bg-white/10 px-4 py-2.5 text-right backdrop-blur">
                 <p className="text-xs font-bold leading-snug text-white/85">
-                  {phase === "ready" && "Tap the coin →"}
-                  {phase === "collecting" && "Collecting..."}
+                  {phase === "ready" && "Fly the kite to the coin → use your mouse or arrow keys"}
+                  {collecting && "Collecting..."}
                   {phase === "bug-shown" && "Collected! But the score is still 0?!"}
-                  {phase === "fixed" && "Code fixed! Tap the coin again →"}
+                  {phase === "fixed" && "Code fixed! Fly to the coin again →"}
                   {phase === "scored" && "Score: 1 — you fixed it!"}
                 </p>
               </div>
@@ -372,8 +380,8 @@ function BrokenGame({
                 ) : (
                   <span className="rounded-2xl bg-white/5 px-5 py-3 text-xs font-bold text-white/40">
                     {phase === "fixed"
-                      ? "Now collect the coin again..."
-                      : "Play the game to see the bug"}
+                      ? "Now fly to the coin again..."
+                      : "Fly the kite into the coin to see the bug"}
                   </span>
                 )}
               </div>

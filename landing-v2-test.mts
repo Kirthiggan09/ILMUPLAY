@@ -28,15 +28,27 @@ await page.locator("#broken-game").scrollIntoViewIfNeeded();
 await page.waitForTimeout(2500);
 assert("SOMETHING'S NOT RIGHT headline", (await page.getByText("SOMETHING'S NOT RIGHT").count()) >= 1);
 
-// Interactive demo: click the coin on the section-2 canvas (the coin sits
-// right-of-center; the invisible hit sphere covers a generous area)
-async function clickDemoCoin() {
+// Interactive demo: FLY the kite to the coin with the cursor (the coin sits
+// right-of-center; the kite follows the pointer and collides with it)
+async function flyDemoKite() {
   const box = await page.locator("#broken-game canvas").boundingBox();
-  if (box) {
-    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.35);
+  if (!box) return;
+  const coinX = box.x + box.width * 0.735;
+  const coinY = box.y + box.height * 0.30;
+  for (let i = 0; i <= 18; i++) {
+    const ix = box.x + box.width * 0.25 + (coinX - box.x - box.width * 0.25) * (i / 18);
+    const iy = box.y + box.height * 0.5 + (coinY - box.y - box.height * 0.5) * (i / 18);
+    await page.mouse.move(ix, iy);
+    await page.waitForTimeout(70);
+  }
+  await page.mouse.move(coinX, coinY);
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.move(coinX + (i % 2) * 6, coinY + (i % 3) * 5);
+    await page.waitForTimeout(250);
   }
 }
-await clickDemoCoin();
+await flyDemoKite();
 await page.waitForTimeout(1400); // collecting animation + bug reveal
 const status1 = await page.textContent('[data-testid="landing-demo-score"]');
 assert("score stays 0 after coin collect (the bug!)", status1 === "0", `score=${status1}`);
@@ -49,8 +61,8 @@ await page.waitForTimeout(800);
 const codeAfter = await page.locator('[data-testid="landing-code-card"]').textContent();
 assert("code card now shows score += 1", (codeAfter ?? "").includes("1"));
 
-// Click the coin again — score should become 1
-await clickDemoCoin();
+// Fly to the coin again — score should become 1
+await flyDemoKite();
 await page.waitForTimeout(1400);
 const status2 = await page.textContent('[data-testid="landing-demo-score"]');
 assert("score becomes 1 after fix", status2 === "1", `score=${status2}`);
@@ -63,7 +75,9 @@ assert("READY BUG DETECTIVE headline", (await page.getByText("BUG DETECTIVE?").c
 assert("Wau Adventure card", (await page.getByText("Wau Adventure").count()) >= 1);
 assert("Explore Game CTA", (await page.locator('[data-testid="explore-game"]').count()) === 1);
 
-// CTAs navigate correctly
+// CTAs navigate correctly (scroll back to section first)
+await page.locator("#adventure").scrollIntoViewIfNeeded();
+await page.waitForTimeout(1200);
 await page.locator('[data-testid="explore-game"]').click();
 await page.waitForURL("**/games/wau-adventure", { timeout: 10000 }).catch(() => {});
 assert("Explore Game navigates to game page", page.url().includes("/games/wau-adventure"), page.url());

@@ -1,5 +1,23 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Project components
+
+- **Frontend** (this repo, Next.js) — the Wau Adventure debugging game.
+- **`ilmu-mentor/`** — the ILMU Mentor AI tutor backend (Python/FastAPI, RAG).
+  See `ilmu-mentor/README.md` for setup, the API reference, and the
+  integration contract for `MentorAdapter` (`INTEGRATION_CONTRACTS.md`).
+
+Run both together for the full experience:
+
+```bash
+# terminal 1 — the AI tutor backend (http://localhost:8000)
+cd ilmu-mentor && python -m uvicorn app.main:app --port 8000
+
+# terminal 2 — the game frontend (http://localhost:3000)
+npm run dev
+```
+
+
 ## Getting Started
 
 First, run the development server:

@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ILMU Mentor backend (Python/FastAPI)
+ilmu-mentor/.venv/
+ilmu-mentor/**/__pycache__/
+ilmu-mentor/**/*.pyc

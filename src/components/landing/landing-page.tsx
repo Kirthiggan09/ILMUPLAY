@@ -1,440 +1,535 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
-import Editor from "@monaco-editor/react";
-import { textToProgram, ParseError } from "@/lib/ir-compiler";
-import { useReducedMotion } from "./hooks";
-import {
-  HeroWorld,
-  DemoWorld,
-  MissionPanorama,
-  Wordmark,
-} from "./illustrations";
+import { Suspense, lazy, useState, useCallback } from "react";
+import { motion, useReducedMotion as useFramerReducedMotion } from "framer-motion";
+import { Play, ArrowRight, Wrench, Sparkles, Coins } from "lucide-react";
+import { Logo, WauArt } from "@/components/artwork";
+import { useReducedMotion, useIsMobile } from "./hooks";
+import { easeOutExpo } from "./motion-primitives";
+import type { DemoPhase } from "./broken-game-scene";
+
+// Real-time 3D only where it matters: the hero world (lazy) and the
+// broken-game demo. Everything else is DOM/SVG.
+const GameWorldScene = lazy(() => import("./game-world-scene"));
+const BrokenGameScene = lazy(() => import("./broken-game-scene"));
 
 // ---------------------------------------------------------------------------
-// ILMUplay landing — screen-printed wau-poster direction.
-// Parchment/forest/brick palette, condensed poster type, flat illustrations,
-// one interactive debugging demo. No gradients, cards, pills or floats.
+// ILMUplay immersive landing — enter a game, not a website.
 // ---------------------------------------------------------------------------
 
 export default function LandingPage() {
+  const prefersReduced = useReducedMotion();
+  const framerReduced = useFramerReducedMotion();
+  const reducedMotion = prefersReduced || !!framerReduced;
+  const isMobile = useIsMobile();
+
   return (
-    <div className="min-h-screen bg-parchment text-ink">
-      <PosterNav />
+    <div className="relative min-h-screen overflow-x-clip bg-[#2B2B55]">
+      <LandingNav />
       <main>
-        <HeroSection />
-        <DebugSection />
-        <WauAdventureSection />
+        <HeroWorld reducedMotion={reducedMotion} isMobile={isMobile} />
+        <BrokenGame reducedMotion={reducedMotion} isMobile={isMobile} />
+        <AdventurePortal />
       </main>
-      <PosterFooter />
+      <LandingFooter />
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Navigation: wordmark + Games + Play Now only.
+// Nav — logo, one link, one button.
 // ---------------------------------------------------------------------------
 
-function PosterNav() {
+function LandingNav() {
   return (
-    <header className="sticky top-0 z-40 border-b-[3px] border-ink bg-parchment">
+    <motion.header
+      initial={{ y: -50, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.6, ease: easeOutExpo }}
+      className="fixed inset-x-0 top-0 z-50"
+    >
       <nav
         aria-label="Landing navigation"
-        className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6"
+        className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6"
       >
-        <Link href="/" aria-label="ILMUplay home" className="shrink-0">
-          <Wordmark className="h-9 w-auto" />
+        <Link href="/" aria-label="ILMUplay" className="flex items-center gap-2.5">
+          <Logo size={40} />
+          <span className="font-display text-xl font-black text-white drop-shadow">
+            ILMUplay
+          </span>
         </Link>
-        <div className="flex items-center gap-2 sm:gap-6">
+        <div className="flex items-center gap-2 sm:gap-4">
           <a
             href="#adventure"
-            className="border-b-2 border-transparent px-2 py-1 text-sm font-bold uppercase tracking-wide text-ink transition-colors hover:border-brick hover:text-brick"
+            className="rounded-full px-4 py-2 text-sm font-bold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
           >
             Games
           </a>
           <Link
             href="/home"
+            className="btn-primary px-5 py-2.5 text-sm sm:px-6"
             data-testid="play-now"
-            className="border-[3px] border-ink bg-forest px-4 py-2 text-sm font-black uppercase tracking-wide text-parchment transition-colors hover:bg-parchment hover:text-forest sm:px-6"
           >
+            <Play size={16} fill="currentColor" aria-hidden="true" />
             Play Now
           </Link>
         </div>
       </nav>
-    </header>
+    </motion.header>
   );
 }
 
 // ---------------------------------------------------------------------------
-// SECTION A — Hero: oversized headline left, illustrated world right.
+// SECTION 1 — Immersive hero game world
 // ---------------------------------------------------------------------------
 
-function HeroSection() {
+function HeroWorld({
+  reducedMotion,
+  isMobile,
+}: {
+  reducedMotion: boolean;
+  isMobile?: boolean;
+}) {
+  void isMobile;
   return (
     <section
       id="top"
-      aria-label="ILMUplay intro"
-      className="relative border-b-[3px] border-ink"
+      className="relative flex min-h-[100svh] items-center justify-center overflow-hidden"
+      aria-label="ILMUplay game world"
     >
-      {/* Offset ink block behind the art — poster layering, not a card */}
-      <div className="mx-auto grid max-w-6xl grid-cols-1 lg:grid-cols-2">
-        <div className="order-2 flex flex-col justify-center border-t-[3px] border-ink px-6 py-12 lg:order-1 lg:border-t-0 lg:py-24">
-          <p className="mb-4 font-mono text-xs font-bold uppercase tracking-[0.35em] text-brick">
-            An educational adventure
-          </p>
-          <h1
-            className="font-poster text-[2.6rem] uppercase leading-[0.95] tracking-tight text-ink sm:text-6xl lg:text-[4.2rem]"
-            style={{ textWrap: "balance" } as React.CSSProperties}
+      {/* Sky */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-b from-[#1E1E46] via-[#2B2B55] to-[#3A3A6E]"
+      />
+
+      {/* 3D world (desktop) */}
+      {!isMobile && (
+        <div className="absolute inset-0" aria-hidden="true">
+          <Suspense fallback={null}>
+            <GameWorldScene reducedMotion={reducedMotion} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* Mobile fallback: static wau art world */}
+      {isMobile && (
+        <div aria-hidden="true" className="absolute inset-0">
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1E1E46] via-[#2B2B55] to-[#3A3A6E]" />
+          <motion.div
+            animate={reducedMotion ? undefined : { y: [0, -10, 0] }}
+            transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+            className="absolute left-1/2 top-[22%] -translate-x-1/2 opacity-90"
           >
-            Don&apos;t just play the game.
-            <br />
-            <span className="text-brick">Learn to fix it.</span>
-          </h1>
-          <p className="mt-6 max-w-md text-base font-medium text-ink-soft sm:text-lg">
-            A playground where every bug is a new adventure.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link
-              href="/demo"
-              data-testid="enter-playground"
-              className="border-[3px] border-ink bg-brick px-8 py-4 text-base font-black uppercase tracking-wide text-parchment transition-colors hover:bg-forest sm:px-10"
-            >
-              Enter the playground
-            </Link>
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
-              No sign-up needed
-            </span>
-          </div>
+            <WauArt className="w-72" />
+          </motion.div>
         </div>
-        <div className="relative order-1 p-4 sm:p-8 lg:order-2 lg:p-10">
-          {/* Hard ink frame around the game world */}
-          <div className="border-[3px] border-ink bg-ink">
-            <div className="translate-x-[6px] translate-y-[6px]">
-              <HeroWorld className="block h-auto w-full" />
-            </div>
-          </div>
-          {/* Caption strip — game-cartridge label language */}
-          <div className="mt-0 flex items-center justify-between border-[3px] border-t-0 border-ink bg-mustard px-4 py-2.5">
-            <span className="font-mono text-xs font-black uppercase tracking-widest text-ink">
-              WAU ADVENTURE — WORLD 1
-            </span>
-            <span className="font-mono text-xs font-bold text-ink-soft">
-              5 MISSIONS
-            </span>
-          </div>
-        </div>
+      )}
+
+      {/* Dark vignette for text readability */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(20,20,40,0.55)_100%)]"
+      />
+
+      {/* Text — minimal, bold, three lines */}
+      <div className="relative z-10 mx-auto max-w-5xl px-4 pt-24 text-center sm:px-6">
+        <motion.h1
+          initial={{ opacity: 0, y: 50 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, delay: 0.15, ease: easeOutExpo }}
+          className="font-display text-[2.6rem] font-black leading-[1.02] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl"
+        >
+          PLAY THE GAME.
+          <br />
+          <span className="text-lavender">BREAK THE RULES.</span>
+          <br />
+          <span className="text-orange">FIX THE BUGS.</span>
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.45, ease: easeOutExpo }}
+          className="mx-auto mt-5 max-w-md text-base font-semibold text-white/75 sm:text-lg"
+        >
+          An adventure where{" "}
+          <span className="text-orange">YOU</span> become the programmer.
+        </motion.p>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.7, delay: 0.7, ease: easeOutExpo }}
+          className="mt-9"
+        >
+          <Link
+            href="/demo"
+            className="btn group bg-orange px-9 py-4 text-lg font-black text-navy shadow-[0_8px_32px_rgba(255,184,107,0.5)] hover:brightness-110 active:scale-95 sm:px-11"
+            data-testid="start-adventure"
+          >
+            <Play size={20} fill="currentColor" aria-hidden="true" />
+            START YOUR ADVENTURE
+            <ArrowRight
+              size={20}
+              className="transition-transform group-hover:translate-x-1"
+              aria-hidden="true"
+            />
+          </Link>
+        </motion.div>
       </div>
+
+      {/* Scroll cue */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 1.6, duration: 1 }}
+        className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2"
+        aria-hidden="true"
+      >
+        <motion.div
+          animate={reducedMotion ? undefined : { y: [0, 8, 0] }}
+          transition={{ repeat: Infinity, duration: 1.8 }}
+          className="text-center text-[10px] font-bold uppercase tracking-[0.3em] text-white/40"
+        >
+          Scroll
+        </motion.div>
+      </motion.div>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// SECTION B — The debugging experience: playable demo + code editor.
-// Split composition, no rounded cards.
+// SECTION 2 — The Broken Game (interactive)
 // ---------------------------------------------------------------------------
 
-const BROKEN_CODE = "function collectCoin() {\n    score += 0;\n}";
-
-/** Runs the student's collectCoin against a score — the real IR. */
-function runCollectCoin(code: string): number | "parse-error" {
-  try {
-    const program = textToProgram(code);
-    let score = 0;
-    const fn = program.functions.find((f) => f.name === "collectCoin");
-    if (!fn) return 0;
-    const exec = (stmts: { kind: string; target?: string; op?: string; value?: number; times?: number; body?: unknown[] }[]) => {
-      for (const s of stmts) {
-        if (s.kind === "assign" && s.target === "score") {
-          if (s.op === "+=") score += s.value ?? 0;
-          else if (s.op === "-=") score -= s.value ?? 0;
-          else score = s.value ?? 0;
-        } else if (s.kind === "repeat" && Array.isArray(s.body)) {
-          for (let i = 0; i < (s.times ?? 0); i++) exec(s.body as typeof stmts);
-        }
-      }
-    };
-    exec(fn.body as Parameters<typeof exec>[0]);
-    return score;
-  } catch (e) {
-    if (e instanceof ParseError) return "parse-error";
-    return "parse-error";
-  }
-}
-
-function DebugSection() {
-  const [code, setCode] = useState(BROKEN_CODE);
-  const [runs, setRuns] = useState(0);
+function BrokenGame({
+  reducedMotion,
+  isMobile,
+}: {
+  reducedMotion: boolean;
+  isMobile?: boolean;
+}) {
+  void isMobile;
+  const [phase, setPhase] = useState<DemoPhase>("ready");
   const [score, setScore] = useState(0);
-  const [lastResult, setLastResult] = useState<
-    { kind: "none" } | { kind: "bug" } | { kind: "win"; score: number } | { kind: "error"; message: string }
-  >({ kind: "none" });
-  const monacoRef = useRef<{ setValue: (v: string) => void } | null>(null);
+  // Brief "collecting" flash while the kite touches the coin.
+  const [collecting, setCollecting] = useState(false);
 
-  const parseError = useMemo(() => {
-    try {
-      textToProgram(code);
-      return null;
-    } catch (e) {
-      return e instanceof ParseError ? e.message : "Can't read this code yet.";
+  // Fired by the scene when the kite reaches the coin.
+  const handleCollected = useCallback(() => {
+    if (phase === "ready" || phase === "fixed") {
+      setCollecting(true);
+      window.setTimeout(() => setCollecting(false), 900);
+      window.setTimeout(() => {
+        if (phase === "fixed") {
+          setScore(1);
+          setPhase("scored");
+        } else {
+          setPhase("bug-shown");
+        }
+      }, 500);
     }
-  }, [code]);
+  }, [phase]);
 
-  const handleRun = useCallback(() => {
-    setRuns((r) => r + 1);
-    const result = runCollectCoin(code);
-    if (result === "parse-error") {
-      setLastResult({
-        kind: "error",
-        message: "Your code has a spelling or bracket problem — check the red marks.",
-      });
-      return;
-    }
-    if (result > 0) {
-      setScore(result);
-      setLastResult({ kind: "win", score: result });
-    } else {
-      setScore(0);
-      setLastResult({ kind: "bug" });
-    }
-  }, [code]);
+  const handleFix = useCallback(() => {
+    setPhase("fixed");
+  }, []);
 
-  const collected = runs > 0; // the demo coin flies off after each run
+  const handleReset = useCallback(() => {
+    setPhase("ready");
+    setScore(0);
+  }, []);
 
   return (
     <section
-      id="debug"
-      aria-label="The debugging experience"
-      className="border-b-[3px] border-ink bg-forest text-parchment"
+      id="broken-game"
+      aria-label="The broken game demo"
+      className="relative overflow-hidden py-20 sm:py-28"
     >
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs font-bold uppercase tracking-[0.35em] text-mustard">
-              How it works
-            </p>
-            <h2 className="mt-3 font-poster text-3xl uppercase leading-none tracking-tight sm:text-5xl">
-              Play it. Break it.
-              <br />
-              <span className="text-mustard">Fix it yourself.</span>
-            </h2>
-          </div>
-          <p className="max-w-xs text-sm font-medium text-parchment/70">
-            This is a real mini-level. Collect the coin, watch the score, then
-            repair the code and run it again.
-          </p>
-        </div>
+      {/* Ambient background */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-b from-[#3A3A6E] via-[#2B2B55] to-[#191936]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-[8%] top-[15%] h-40 w-40 rounded-full bg-lavender/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[10%] right-[10%] h-48 w-48 rounded-full bg-orange/15 blur-3xl"
+      />
 
-        {/* Split composition: game left, editor right */}
-        <div className="grid grid-cols-1 lg:grid-cols-2">
-          {/* GAME SIDE */}
-          <div className="border-[3px] border-ink bg-ink">
-            <div className="flex items-center justify-between border-b-[3px] border-ink bg-mustard px-4 py-2">
-              <span className="font-mono text-xs font-black uppercase tracking-widest text-ink">
-                GAME — WORLD 1
-              </span>
-              <span
-                className="font-mono text-lg font-black text-ink"
-                data-testid="poster-demo-score"
-              >
-                SCORE: {score}
-              </span>
-            </div>
-            <DemoWorld collected={collected} scoreFlash={lastResult.kind === "win"} />
-            {/* Verdict strip */}
-            <div
-              aria-live="polite"
-              className={`border-t-[3px] border-ink px-4 py-3 font-mono text-sm font-bold ${
-                lastResult.kind === "win"
-                  ? "bg-mustard text-ink"
-                  : lastResult.kind === "bug"
-                    ? "bg-brick text-parchment"
-                    : lastResult.kind === "error"
-                      ? "bg-ink text-parchment"
-                      : "bg-forest text-parchment/70"
-              }`}
-              data-testid="poster-demo-verdict"
-            >
-              {lastResult.kind === "none" && "// press RUN CODE to collect the coin"}
-              {lastResult.kind === "bug" &&
-                "// coin collected — score still 0. something is broken..."}
-              {lastResult.kind === "win" &&
-                `// score: ${lastResult.score} — you fixed it! every coin now counts.`}
-              {lastResult.kind === "error" && `// ${lastResult.message}`}
-            </div>
-          </div>
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
+        {/* Headline */}
+        <motion.h2
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.7, ease: easeOutExpo }}
+          className="text-center font-display text-3xl font-black text-white sm:text-5xl"
+        >
+          SOMETHING&apos;S NOT RIGHT...
+        </motion.h2>
 
-          {/* EDITOR SIDE */}
-          <div className="border-[3px] border-t-0 border-ink bg-ink lg:border-t-[3px] lg:border-l-0">
-            <div className="flex items-center justify-between border-b-[3px] border-ink bg-forest px-4 py-2">
-              <span className="font-mono text-xs font-black uppercase tracking-widest text-mustard">
-                CODE — collectcoin.jswau
-              </span>
-              <button
-                onClick={() => {
-                  setCode(BROKEN_CODE);
-                  monacoRef.current?.setValue(BROKEN_CODE);
-                  setLastResult({ kind: "none" });
-                  setScore(0);
-                }}
-                className="font-mono text-xs font-bold uppercase tracking-wide text-parchment/60 underline hover:text-mustard"
-              >
-                reset
-              </button>
+        {/* The mini game — interactive */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, delay: 0.15, ease: easeOutExpo }}
+          className="mx-auto mt-10 max-w-3xl"
+        >
+          <div
+            className="relative overflow-hidden rounded-[2rem] border-2 border-white/10 bg-[#232350]/80 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur"
+            data-testid="broken-game-stage"
+          >
+            {/* Stage: fly the wau with your cursor into the coin */}
+            <div className="relative h-72 sm:h-80">
+              <Suspense fallback={<div className="h-full" />}>
+                <BrokenGameScene
+                  collected={phase === "bug-shown"}
+                  collecting={collecting}
+                  pilotEnabled={phase === "ready" || phase === "fixed"}
+                  onCollected={handleCollected}
+                />
+              </Suspense>
+
+              {/* Score HUD */}
+              <div className="absolute left-4 top-4 rounded-2xl bg-navy/90 px-5 py-2.5 text-white shadow-lg">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-white/50">
+                  Score
+                </p>
+                <p
+                  className="font-display text-3xl font-black leading-none"
+                  data-testid="landing-demo-score"
+                >
+                  {score}
+                </p>
+              </div>
+
+              {/* Instruction / status chip */}
+              <div className="absolute right-4 top-4 max-w-[55%] rounded-2xl bg-white/10 px-4 py-2.5 text-right backdrop-blur">
+                <p className="text-xs font-bold leading-snug text-white/85">
+                  {phase === "ready" && "Fly the kite to the coin → use your mouse or arrow keys"}
+                  {collecting && "Collecting..."}
+                  {phase === "bug-shown" && "Collected! But the score is still 0?!"}
+                  {phase === "fixed" && "Code fixed! Fly to the coin again →"}
+                  {phase === "scored" && "Score: 1 — you fixed it!"}
+                </p>
+              </div>
             </div>
-            {/* Monaco: the same editor the platform uses */}
-            <div className="h-[240px] sm:h-[280px]">
-              <Editor
-                height="100%"
-                defaultLanguage="javascript"
-                value={code}
-                onChange={(v) => setCode(v ?? "")}
-                onMount={(editor) => {
-                  monacoRef.current = editor;
-                }}
-                theme="vs"
-                options={{
-                  fontSize: 15,
-                  fontFamily: "var(--font-inter), monospace",
-                  minimap: { enabled: false },
-                  lineNumbers: "on",
-                  scrollBeyondLastLine: false,
-                  automaticLayout: true,
-                  tabSize: 4,
-                  padding: { top: 14 },
-                  autoClosingBrackets: "never",
-                  autoClosingQuotes: "never",
-                  autoIndent: "keep",
-                  wordWrap: "on",
-                }}
-                loading={
-                  <div className="flex h-full items-center justify-center font-mono text-xs text-parchment/50">
-                    loading editor…
-                  </div>
+
+            {/* Code card + actions */}
+            <div className="flex flex-col items-center gap-4 border-t border-white/10 p-5 sm:flex-row sm:justify-between">
+              {/* Floating code card */}
+              <motion.div
+                animate={
+                  phase === "bug-shown" && !reducedMotion
+                    ? { x: [0, -6, 6, -4, 4, 0] }
+                    : {}
                 }
-              />
-            </div>
-            {parseError && (
-              <p className="border-t-[3px] border-ink bg-brick px-4 py-2 font-mono text-xs font-bold text-parchment" role="alert">
-                {parseError}
-              </p>
-            )}
-            <div className="border-t-[3px] border-ink bg-forest p-4">
-              <button
-                onClick={handleRun}
-                data-testid="poster-run-code"
-                className="w-full border-[3px] border-parchment bg-mustard px-6 py-3.5 font-poster text-lg uppercase tracking-wide text-ink transition-colors hover:bg-parchment sm:w-auto"
+                transition={{ duration: 0.45 }}
+                className={`rounded-2xl px-6 py-3 font-mono text-lg font-bold shadow-lg ${
+                  phase === "bug-shown"
+                    ? "bg-error/90 text-white ring-4 ring-error/30"
+                    : phase === "fixed" || phase === "scored"
+                      ? "bg-success/90 text-white ring-4 ring-success/30"
+                      : "bg-navy text-white/90"
+                }`}
+                data-testid="landing-code-card"
               >
-                Run code
-              </button>
-              <p className="mt-3 font-mono text-xs text-parchment/60">
-                tip: change one character —{" "}
-                <span className="text-mustard">0</span> →{" "}
-                <span className="text-mustard">1</span>
-              </p>
+                <span className="text-lavender">function</span> collectCoin() {`{`}
+                <br />
+                &nbsp;&nbsp;&nbsp;&nbsp;score +={" "}
+                <span className={phase === "fixed" || phase === "scored" ? "text-success" : "text-error"}>
+                  {phase === "fixed" || phase === "scored" ? "1" : "0"}
+                </span>
+                ;
+                <br />
+                {`}`}
+              </motion.div>
+
+              {/* Action button */}
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                {phase === "bug-shown" ? (
+                  <motion.button
+                    initial={{ scale: 0.9 }}
+                    animate={{ scale: 1 }}
+                    onClick={handleFix}
+                    className="btn bg-success px-7 py-3 text-base font-black text-white shadow-[0_6px_24px_rgba(34,160,107,0.5)] hover:brightness-110 active:scale-95"
+                    data-testid="fix-the-bug"
+                  >
+                    <Wrench size={18} aria-hidden="true" />
+                    FIX THE BUG →
+                  </motion.button>
+                ) : phase === "scored" ? (
+                  <div className="flex flex-col items-center gap-2 sm:flex-row">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-success/20 px-5 py-2.5 text-sm font-black text-success">
+                      <Sparkles size={16} aria-hidden="true" /> YOU FIXED IT!
+                    </span>
+                    <button
+                      onClick={handleReset}
+                      className="rounded-full px-4 py-2 text-xs font-bold text-white/50 hover:text-white"
+                    >
+                      reset
+                    </button>
+                  </div>
+                ) : (
+                  <span className="rounded-2xl bg-white/5 px-5 py-3 text-xs font-bold text-white/40">
+                    {phase === "fixed"
+                      ? "Now fly to the coin again..."
+                      : "Fly the kite into the coin to see the bug"}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+
+          {/* Can you fix it? */}
+          {phase === "bug-shown" && (
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-6 text-center font-display text-2xl font-black text-white sm:text-3xl"
+            >
+              Can you <span className="text-orange">fix it?</span>
+            </motion.p>
+          )}
+        </motion.div>
       </div>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// SECTION C — Wau Adventure panorama with the five mission signposts.
+// SECTION 3 — Enter the Adventure (portal + showcase)
 // ---------------------------------------------------------------------------
 
-function WauAdventureSection() {
-  const reducedMotion = useReducedMotion();
+function AdventurePortal() {
   return (
     <section
       id="adventure"
-      aria-label="Wau Adventure game"
-      className="relative scroll-mt-16"
+      aria-label="Enter the adventure"
+      className="relative overflow-hidden py-20 sm:py-28"
     >
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs font-bold uppercase tracking-[0.35em] text-brick">
-              Game 01
-            </p>
-            <h2 className="mt-3 font-poster text-3xl uppercase leading-none tracking-tight text-ink sm:text-5xl">
-              Wau Adventure
-            </h2>
-            <p className="mt-3 max-w-sm text-sm font-medium text-ink-soft">
-              Five bugs hide along the path. Fly the wau, find them, fix them.
-            </p>
-          </div>
-          <Link
-            href="/games/wau-adventure"
-            data-testid="explore-missions"
-            className="border-[3px] border-ink bg-forest px-8 py-4 text-base font-black uppercase tracking-wide text-parchment transition-colors hover:bg-brick"
-          >
-            Explore the missions
-          </Link>
-        </div>
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#191936] to-[#2B2B55]" />
 
-        {/* The panoramic world */}
-        <div className="border-[3px] border-ink bg-ink">
-          <div className="translate-x-[6px] translate-y-[6px]">
-            <MissionPanorama className="block h-auto w-full" />
-          </div>
-        </div>
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
+        <motion.h2
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.7, ease: easeOutExpo }}
+          className="text-center font-display text-3xl font-black text-white sm:text-5xl"
+        >
+          READY,{" "}
+          <span className="bg-gradient-to-r from-lavender to-orange bg-clip-text text-transparent">
+            BUG DETECTIVE?
+          </span>
+        </motion.h2>
 
-        {/* Mission list strip beneath the panorama (accessible text) */}
-        <ol className="mt-6 grid grid-cols-1 gap-0 border-[3px] border-ink sm:grid-cols-5">
-          {[
-            ["01", "The Missing Point", "VARIABLES"],
-            ["02", "Wrong Direction", "OPERATORS"],
-            ["03", "The Invisible Barrier", "CONDITIONS"],
-            ["04", "Missing Obstacles", "LOOPS"],
-            ["05", "Broken Special Power", "FUNCTIONS"],
-          ].map(([n, title, concept], i) => (
-            <li
-              key={n}
-              className={`flex items-center gap-3 px-4 py-3 ${
-                i % 2 === 0 ? "bg-parchment" : "bg-[#EAE0CE]"
-              } ${i > 0 ? "border-t-[3px] border-ink sm:border-t-0 sm:border-l-[3px]" : ""}`}
+        {/* The game portal card */}
+        <motion.div
+          initial={{ opacity: 0, y: 40, scale: 0.97 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, margin: "-100px" }}
+          transition={{ duration: 0.8, delay: 0.1, ease: easeOutExpo }}
+          className="mx-auto mt-10 max-w-3xl"
+        >
+          <div className="group relative">
+            {/* Glowing portal ring */}
+            <div
+              aria-hidden="true"
+              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-lavender/40 via-orange/40 to-lavender/40 opacity-60 blur-xl transition-opacity duration-500 group-hover:opacity-90"
+            />
+
+            <Link
+              href="/games/wau-adventure"
+              className="relative block overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#232350] shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-300 hover:-translate-y-1.5"
+              data-testid="explore-game"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-brick font-mono text-xs font-black text-parchment">
-                {n}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-black uppercase text-ink">
-                  {title}
-                </p>
-                <p className="font-mono text-[10px] font-bold tracking-wider text-ink-soft">
-                  {concept}
-                </p>
+              {/* Game artwork */}
+              <div className="relative h-60 sm:h-72">
+                <WauArt className="h-full w-full object-cover" />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-[#232350] via-transparent to-transparent"
+                />
+                {/* Floating coins over the art */}
+                <FloatingCoin className="left-8 top-10" />
+                <FloatingCoin className="right-14 top-16" delay={0.7} />
+                {/* Mission preview chip */}
+                <div className="absolute bottom-4 left-5 flex items-center gap-2 rounded-2xl bg-navy/85 px-4 py-2 backdrop-blur">
+                  <Coins size={16} className="text-orange" aria-hidden="true" />
+                  <span className="text-sm font-extrabold text-white">
+                    Mission 01 · The Missing Point
+                  </span>
+                </div>
               </div>
-            </li>
-          ))}
-        </ol>
+
+              {/* Card body — minimal */}
+              <div className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-black text-white sm:text-3xl">
+                    Wau Adventure
+                  </h3>
+                  <p className="mt-1 text-sm font-semibold text-white/60">
+                    5 missions · 5 bugs · 1 hero: you
+                  </p>
+                </div>
+                <span className="btn bg-orange px-7 py-3 text-base font-black text-navy shadow-[0_6px_24px_rgba(255,184,107,0.45)] transition-transform group-hover:scale-105">
+                  EXPLORE THE GAME →
+                </span>
+              </div>
+            </Link>
+          </div>
+        </motion.div>
       </div>
-      <span hidden>{reducedMotion ? "reduced" : "normal"}</span>
     </section>
   );
 }
 
+function FloatingCoin({
+  className,
+  delay = 0,
+}: {
+  className: string;
+  delay?: number;
+}) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      className={`absolute ${className}`}
+      animate={{ y: [0, -10, 0], rotate: [0, 10, 0] }}
+      transition={{ repeat: Infinity, duration: 2.6, delay, ease: "easeInOut" }}
+    >
+      <div className="h-9 w-9 rounded-full bg-orange shadow-[0_0_0_6px_rgba(255,184,107,0.3)]">
+        <div className="mx-auto mt-3 h-3.5 w-3.5 rounded-full bg-orange-light" />
+      </div>
+    </motion.div>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Footer — one strip.
+// Footer — one line
 // ---------------------------------------------------------------------------
 
-function PosterFooter() {
+function LandingFooter() {
   return (
-    <footer className="border-t-[3px] border-ink bg-ink text-parchment">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <span className="font-poster text-sm uppercase tracking-wide">
-          ILMUplay
-        </span>
-        <span className="font-mono text-xs text-parchment/60">
-          play · debug · learn · repeat
-        </span>
+    <footer className="bg-[#191936] py-7">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <Logo size={28} />
+          <span className="font-display text-sm font-black text-white">ILMUplay</span>
+        </div>
         <Link
           href="/demo"
-          className="font-mono text-xs font-bold uppercase tracking-wide text-mustard hover:text-parchment"
+          className="text-xs font-bold text-lavender transition-colors hover:text-white"
         >
-          Try the demo level →
+          Play the proof level →
         </Link>
       </div>
     </footer>

@@ -215,26 +215,31 @@ function Hero({
           className="mt-8 flex flex-wrap items-center justify-center gap-3"
         >
           <Link
-            href="/home"
+            href="/demo"
             className="btn-primary px-7 py-3.5 text-base sm:px-8"
+            data-testid="hero-try-level"
           >
             <Play size={18} fill="currentColor" aria-hidden="true" />
-            Start Playing
+            Try one level
           </Link>
-          <a
-            href="#games"
-            onClick={(e) => {
-              e.preventDefault();
-              document
-                .getElementById("games")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
+          <Link
+            href="/home"
             className="btn-secondary px-7 py-3.5 text-base backdrop-blur sm:px-8"
           >
             <Compass size={18} aria-hidden="true" />
             Explore Adventures
-          </a>
+          </Link>
         </motion.div>
+
+        {/* 60-second proof hint */}
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.9, duration: 0.8 }}
+          className="mt-4 text-xs font-bold text-navy/45"
+        >
+          No sign-up — fix one real bug in 60 seconds.
+        </motion.p>
 
         {/* Scroll hint */}
         <motion.div

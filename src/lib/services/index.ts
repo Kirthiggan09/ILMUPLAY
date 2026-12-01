@@ -8,6 +8,7 @@ import {
   mockValidationAdapter,
   mockMentorAdapter,
 } from "./mock-adapters";
+import { realMentorAdapter } from "./real-mentor-adapter";
 // ---------------------------------------------------------------------------
 // Service registry.
 //
@@ -31,7 +32,14 @@ export const usingMockServices =
   !serviceConfig.validationBaseUrl ||
   !serviceConfig.mentorBaseUrl;
 
+/** True when the real ILMU Mentor backend is wired in. */
+export const usingRealMentor = Boolean(serviceConfig.mentorBaseUrl);
+
 export const gameEngineService: GameEngineAdapter = mockGameEngine;
 export const validationService: ValidationAdapter = mockValidationAdapter;
-export const mentorService: MentorAdapter = mockMentorAdapter;
-export { mockGameEngine };
+// ILMU Mentor: real RAG backend when NEXT_PUBLIC_MENTOR_URL is configured,
+// mock otherwise (engine and validator are still mock-only today).
+export const mentorService: MentorAdapter = serviceConfig.mentorBaseUrl
+  ? realMentorAdapter
+  : mockMentorAdapter;
+export { mockGameEngine, realMentorAdapter };

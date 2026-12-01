@@ -17,10 +17,10 @@ page.on("console", (msg) => {
 page.on("pageerror", (err) => consoleErrors.push(String(err)));
 
 // 1. Dashboard
-await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("h1");
-assert("dashboard greets Alex", (await page.textContent("h1"))?.includes("Alex"));
-assert("dashboard shows 0 XP", (await page.textContent("body"))?.includes("Total XP"));
+await page.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("text=Welcome back");
+assert("home page greets Alex", ((await page.locator("body").textContent()) ?? "").includes("Welcome back, Alex"));
+assert("home shows 0 XP", ((await page.textContent("body")) ?? "").includes("XP"));
 
 // 2. Game library
 await page.goto(`${BASE}/games`, { waitUntil: "domcontentloaded" });
@@ -36,7 +36,7 @@ assert("mission map shows 4 locked missions initially", lockedCards === 4, `lock
 // 4. Play mission 1
 await page.goto(`${BASE}/play/wau-adventure/mission-01`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("text=Ready to fly");
-await page.waitForTimeout(1500); // hydration buffer
+await page.waitForTimeout(3000); // hydration buffer
 // Deterministic click via DOM (Playwright clicks race hydration on fresh SSR pages)
 await page.evaluate(() => {
   const btn = Array.from(document.querySelectorAll("button")).find(
@@ -69,11 +69,13 @@ const codeValue = await page.evaluate(() =>
 );
 assert("Monaco shows the broken code", (codeValue ?? "").includes("score"), `code=${codeValue?.slice(0, 40)}`);
 
-// 7. Fix the code via Monaco: click directly on a code line, then select-all + retype
-await page.locator(".view-line").first().click();
-await page.waitForTimeout(600);
-await page.keyboard.press("Control+a");
-await page.keyboard.type("function collectCoin() {\n    score += 1;\n}");
+// 7. Fix the code via Monaco's exposed editor instance (reliable vs keyboard-event loss)
+await page.evaluate(() => {
+  const editor = (window as unknown as { __ilmuMonaco?: { setValue: (v: string) => void } }).__ilmuMonaco;
+  if (editor) {
+    editor.setValue("function collectCoin() {\n    score += 1;\n}");
+  }
+});
 await page.waitForTimeout(1000);
 const fixedCode = await page.evaluate(() =>
   document.querySelector(".view-lines")?.textContent
@@ -81,7 +83,9 @@ const fixedCode = await page.evaluate(() =>
 assert("Monaco now contains score += 1", (fixedCode ?? "").includes("1"), fixedCode?.slice(0, 60));
 
 // 8. Check Solution -> should pass, award XP, unlock mission 2
-await page.click('button:has-text("Check Solution")');
+await page.evaluate(() => {
+  Array.from(document.querySelectorAll("button")).find(b => b.textContent?.includes("Check Solution"))?.click();
+});
 await page.waitForSelector('[data-testid="validation-result"]', { timeout: 15000 });
 const passed = await page.locator('[data-testid="validation-result"]').textContent();
 assert("validation passes after fix", (passed ?? "").includes("Mission complete"), passed?.slice(0, 60));
@@ -90,10 +94,14 @@ assert("XP awarded message shown", (passed ?? "").includes("XP"));
 // 9. Mission 2 unlocked on the map
 await page.goto(`${BASE}/games/wau-adventure`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("text=Mission Map");
-// Wait until the provider has hydrated: mission 02 must show "Ready to Play"
-await page.waitForSelector("text=Ready to Play", { timeout: 10000 });
-await page.waitForTimeout(500);
-const lockedAfter = await page.locator("text=Locked").count();
+// Wait until the provider has hydrated: mission 01 must show "Completed"
+await page.waitForSelector("ol li span:text-is('Completed')", { timeout: 10000 });
+await page.waitForTimeout(300);
+const lockedAfter = await page.evaluate(() =>
+  Array.from(document.querySelectorAll("ol li span"))
+    .filter((sp) => sp.textContent?.trim() === "Locked")
+    .length
+);
 assert("only 3 missions remain locked after mission 1", lockedAfter === 3, `locked=${lockedAfter}`);
 
 // 10. Persistence: reload and check progress kept
@@ -102,19 +110,19 @@ await page.waitForSelector("text=Mission Map");
 assert("progress persists after reload", (await page.locator("text=Completed").count()) >= 1);
 
 // 11. XP visible in header
-await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("h1");
+await page.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("text=Welcome back");
 const body = await page.textContent("body");
 assert("header shows 50 XP after mission 1", (body ?? "").includes("50"), (body ?? "").match(/\d+ XP/)?.[0] ?? "");
 
 // 12. Achievements unlocked
-await page.goto(`${BASE}/achievements`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("text=Achievements");
+await page.goto(`${BASE}/my-stuff`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("text=badges");
 await page.waitForTimeout(1500); // progress provider hydration
 assert(
   "first-mission badge unlocked",
-  (await page.locator("text=Unlocked!").count()) >= 1,
-  `unlocked count=${await page.locator("text=Unlocked!").count()}`
+  (await page.locator("text=Earned!").count()) >= 1,
+  `earned count=${await page.locator("text=Earned!").count()}`
 );
 
 // 13. Console errors

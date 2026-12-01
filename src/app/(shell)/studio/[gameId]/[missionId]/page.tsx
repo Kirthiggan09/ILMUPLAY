@@ -585,6 +585,12 @@ export default function StudioPage() {
                   defaultLanguage="javascript"
                   value={codeText}
                   onChange={handleTextChange}
+                  // Expose the editor instance for integrations and testing.
+                  onMount={(editor) => {
+                    (
+                      window as unknown as { __ilmuMonaco?: unknown }
+                    ).__ilmuMonaco = editor;
+                  }}
                   theme="vs"
                   options={{
                     fontSize: 15,

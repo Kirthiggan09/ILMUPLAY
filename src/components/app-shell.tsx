@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-cream">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-navy/5 bg-white px-4 py-6 lg:flex">
-        <Link href="/home" className="mb-8 flex items-center gap-3 px-2">
+        <Link href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="ILMUplay — back to landing page">
           <Logo size={38} />
           <div>
             <span className="font-display text-lg font-black text-navy">

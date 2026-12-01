@@ -16,7 +16,17 @@
   --color-error: #E45858;
   --color-error-light: #FDEBEB;
 
+  /* Landing poster palette (screen-printed wau direction) */
+  --color-parchment: #F3EBDD;
+  --color-forest: #183D32;
+  --color-forest-deep: #12291F;
+  --color-brick: #D95D32;
+  --color-mustard: #E5B94B;
+  --color-ink: #20231F;
+  --color-ink-soft: #4A4E47;
+
   --font-display: var(--font-nunito), ui-rounded, sans-serif;
+  --font-poster: var(--font-archivo), Impact, "Arial Narrow Bold", sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --shadow-soft: 0 6px 24px rgba(25, 25, 54, 0.08);

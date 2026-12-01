@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Nunito, Inter } from "next/font/google";
+import { Nunito, Inter, Archivo_Black } from "next/font/google";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -11,6 +11,12 @@ const nunito = Nunito({
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+});
+
+const archivo = Archivo_Black({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${nunito.variable} ${inter.variable} antialiased`}
+        className={`${nunito.variable} ${inter.variable} ${archivo.variable} antialiased`}
         suppressHydrationWarning
       >
         {children}

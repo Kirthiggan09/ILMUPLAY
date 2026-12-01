@@ -11,11 +11,11 @@ const assert = (name: string, cond: boolean, extra = "") => {
   if (!cond) failures++;
 };
 
-// Entry: landing hero has the try-one-level CTA
+// Entry: landing hero CTA navigates to the demo level
 await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
 await page.waitForTimeout(3000);
-assert("hero shows Try one level", (await page.getByRole("link", { name: /Try one level/ }).count()) === 1);
-await page.getByRole("link", { name: /Try one level/ }).click();
+assert("hero CTA present", (await page.locator('[data-testid="start-adventure"]').count()) === 1);
+await page.locator('[data-testid="start-adventure"]').click();
 await page.waitForURL("**/demo");
 
 // The level loads with broken code
